@@ -331,14 +331,16 @@ details.tip ol{margin:8px 0 0 20px;padding:0}details.tip li{margin:5px 0}
   #app:has(.gplay)>.top{display:none}
   .gplay{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:4px 8px;height:calc(100dvh - 4px);align-items:start}
   .gstage{grid-column:1;grid-row:1/3;align-self:center}
-  .gstage canvas{width:min(calc(100vw - 196px),calc((100dvh - 10px) * 1000 / 560));border-radius:10px;margin:0}
+  .gstage canvas{width:min(calc(100vw - 168px),calc((100dvh - 8px) * 1000 / 560));border-radius:10px;margin:0}
+  .gside .note{display:none}
+  .gside .gres,.gside .gres b,.gside .gres span{font-size:12.5px;line-height:1.4}.gside .fbic{display:none}
   .ghud{grid-column:2;grid-row:1;gap:4px;margin:0}
   .ghud .pill{font-size:12.5px;padding:3px 8px}
   .ghud .pill small{font-size:11px}
   .gbar2{grid-column:2;grid-row:2;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:6px;margin:0;overflow-y:auto;max-height:100%;padding-bottom:60px}
-  .gbar2 .shut{min-width:0;font-size:17px;padding:12px 8px;order:-1}
+  .gbar2 .shut{min-width:0;font-size:14px;padding:8px 6px;order:-1;line-height:1.3}
   .gbar2 .btn.small{padding:6px 8px;font-size:13px}
-  .gside{min-width:0;flex:none;order:5}
+  .gside{min-width:0;flex:none;order:0}
   .gside .note{font-size:12px;line-height:1.45}
   .gside .gres{font-size:13px}
   .canfs .gfull{display:block}
@@ -1284,7 +1286,12 @@ async function teacherLoad(silent) {
    연속 성공 콤보(3연속 ×2, 6연속 ×3). 점수는 임무 성적과 따로 '일식과 월식 게임 현황' 탭에, 사진 수는 합동 미션에 모여요. */
 const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const $id = id => document.getElementById(id);
-const GW = 1000, GH = 560, MW = 620, SKY = { x: 636, y: 10, w: 354, h: 540 };
+const GW = 1000, GH = 560, MW = 620;
+// 지도 확대: 지도 좌표(판 왼쪽 620)에서 필요한 부분만 잘라 화면 왼쪽 VW 폭에 크게 그려요. 오른쪽은 주문·찍은 사진 칸.
+const VW = 740, SKY = { x: VW + 8, y: 10, w: GW - VW - 18, h: 540 }, MVW = { sol: { x0: 130, y0: 95, s: 1.56 }, lun: { x0: 40, y0: 60, s: 1.3 } };
+const mvOf = () => MVW[G && G.ev && G.ev.kind === 'lun' ? 'lun' : 'sol'];
+const toScr = ([x, y]) => { const v = mvOf(); return [(x - v.x0) * v.s, (y - v.y0) * v.s]; };
+const toMap = (x, y) => { const v = mvOf(); return [x / v.s + v.x0, y / v.s + v.y0]; };
 const LE = { x: 250, y: 280, r: 64 }, LR = 200, GU = 56, GM = 20, GP = 120;
 // 일식(위에서 본 모습): 태양 – 달 – 지구. 연한 그림자 반폭이 지구 중심에서 지구 반지름과 같아요(교과서 그림처럼 지구 지름 끝에 맞음)
 const SE = { x: 470, y: 280, r: 100 }, SLR = 140, SRM = 22, SRS = 42, SSD = 115, SS = { x: 470 - 140 - 115, y: 280 };
@@ -1371,6 +1378,7 @@ function shutter(city) {
   if (city == null) { gFx(E.kind === 'sol' ? '☀ 낮인 도시를 눌러 찍어요' : '🔭 밤인 도시를 눌러 찍어요', 320, 60, '#ffe08a', 22); return; }
   if (E.shot) { gFx('이번 그림자에서는 이미 찍었어요', 320, 60, '#ffb0b0', 20); return; }
   E.shot = true; G.flash = .22; BGM.sfx('shutter');
+  if (E.kind === 'sol') E.snap = snapSol(city); // 그 도시에서 본 하늘 (찍은 사진 칸에 보여 줘요)
   const r = E.kind === 'sol' ? judgeSol(city) : judgeLun(city);
   if (r.ok && E.prac) pracDone(r); else if (r.ok) success(r); else failShot(r);
   sideDraw();
@@ -1410,7 +1418,7 @@ function success(r) {
   const pts = Math.round(base * (C.endless ? 1 + Math.floor(G.hits / 3) * .2 : 1) / 10) * 10 * m;
   G.score += pts; G.hits++; E.ok = true; G.gap = .9; BGM.sfx('ok');
   G.photos.push(r.photo);
-  const [x, y] = cityPos(r.city);
+  const [x, y] = toScr(cityPos(r.city));
   gFx(r.perfect ? '✨ PERFECT!' : '📸 찰칵! 성공', x, y - 34, r.perfect ? '#ffe08a' : '#5fe0a0', r.perfect ? 30 : 24); gFx(`+${pts}${m > 1 ? ` ×${m}` : ''}`, x, y + 30, '#fff', 20);
   if (G.streak === 3 || G.streak === 6) gFx(`🔥 ${G.streak} 콤보! 점수 ×${m}`, 310, 110, '#ff9f5a', 30);
   if (C.endless && G.hits % 3 === 0) { G.sspd += 1.5; G.sspin += 1; G.cloudP = Math.min(.7, G.cloudP + .05); G.lspd += 1.5; G.spin += 3; gFx('⚡ 더 빨라져요! 구름도 늘어요!', 310, 500, '#ffcf5a', 24); }
@@ -1420,7 +1428,7 @@ function success(r) {
 function pracDone(r) {
   const E = G.ev, g = gData(); if (!g.pd) g.pd = {}; g.pd[G.lv] = true; save();
   E.ok = true; G.prac = false; G.gap = 1.4; G.total = 0; BGM.sfx('ok');
-  const [x, y] = cityPos(r.city); gFx('📸 연습 성공!', x, y - 34, '#5fe0a0', 28);
+  const [x, y] = toScr(cityPos(r.city)); gFx('📸 연습 성공!', x, y - 34, '#5fe0a0', 28);
   G.banner = { t: '🎉 이제 진짜 시작! ⏱', life: 1.8 };
   G.fb = { ok: true, h: '🧭 연습 성공! 이제 시간이 흘러요.', s: `${ORDN[E.order]} 사진이에요. 같은 방법으로 주문대로 찍어요!`, photo: r.photo };
 }
@@ -1432,7 +1440,7 @@ function pracMatch() {
 function failShot(r) {
   const E = G.ev;
   if (G.streak >= 3) gFx('콤보가 끊겼어요', 310, 110, '#ff8a8a', 22); G.streak = 0; BGM.sfx('bad');
-  const [x, y] = cityPos(r.city); gFx('❌', x, y - 32, '#ff8a8a', 28);
+  const [x, y] = toScr(cityPos(r.city)); gFx('❌', x, y - 32, '#ff8a8a', 28);
   E.fast = true; // 놓친 그림자는 빨리 지나가요
   G.fb = { ok: false, h: r.msg };
 }
@@ -1467,13 +1475,16 @@ function gDraw() {
   const g = cv.getContext('2d'), k = cv.width / GW; g.setTransform(k, 0, 0, k, 0, 0);
   g.fillStyle = '#050914'; g.fillRect(0, 0, GW, GH);
   const E = G.ev, fade = E.ok || E.ended ? clamp(G.gap / .9, 0, 1) : 1;
-  g.save(); g.beginPath(); g.roundRect ? g.roundRect(0, 0, MW, GH, 14) : g.rect(0, 0, MW, GH); g.clip();
+  g.save(); g.beginPath(); g.roundRect ? g.roundRect(0, 0, VW, GH, 14) : g.rect(0, 0, VW, GH); g.clip();
+  g.fillStyle = '#04060f'; g.fillRect(0, 0, VW, GH);
+  { const v = mvOf(); g.scale(v.s, v.s); g.translate(-v.x0, -v.y0); } // 지도를 확대해서 그려요
   if (E.kind === 'sol') drawSolMap(g, E, fade); else drawLunMap(g, E);
   g.restore();
+  drawMapHud(g, E);
   drawSkyPanel(g, E);
   if (E.prac) drawCoach(g, E);
   G.fx.forEach(x => { g.globalAlpha = Math.max(0, 1 - x.t / 1.2); gText(g, x.txt, x.x, x.y - x.t * 34, x.s, x.c); }); g.globalAlpha = 1;
-  if (G.banner) { g.globalAlpha = Math.min(1, G.banner.life * 2); g.fillStyle = 'rgba(58,42,6,.92)'; g.fillRect(MW / 2 - 170, GH / 2 - 40, 340, 80); g.strokeStyle = '#ffcf5a'; g.lineWidth = 3; g.strokeRect(MW / 2 - 170, GH / 2 - 40, 340, 80); gText(g, G.banner.t, MW / 2, GH / 2, 34, '#ffe08a'); g.globalAlpha = 1; }
+  if (G.banner) { g.globalAlpha = Math.min(1, G.banner.life * 2); g.fillStyle = 'rgba(58,42,6,.92)'; g.fillRect(VW / 2 - 190, GH / 2 - 44, 380, 88); g.strokeStyle = '#ffcf5a'; g.lineWidth = 3; g.strokeRect(VW / 2 - 190, GH / 2 - 44, 380, 88); gText(g, G.banner.t, VW / 2, GH / 2, 36, '#ffe08a'); g.globalAlpha = 1; }
   if (G.flash > 0) { g.fillStyle = `rgba(255,255,255,${(G.flash / .22 * .7).toFixed(2)})`; g.fillRect(0, 0, GW, GH); }
 }
 function gText(g, t, x, y, s, c, align) { g.font = `${s}px "Do Hyeon", "Noto Sans KR", sans-serif`; g.textAlign = align || 'center'; g.textBaseline = 'middle'; g.lineWidth = 5; g.strokeStyle = '#050914'; g.strokeText(t, x, y); g.fillStyle = c || '#fff'; g.fillText(t, x, y); }
@@ -1507,6 +1518,16 @@ function drawSolMap(g, E, fade) {
   g.restore(); g.globalAlpha = 1;
   // 진한 그림자가 닿은 자리 표시
   if (b * b > cc && c.wu(tS) > 0) { const [hx, hy] = P(tS, 0); g.globalAlpha = fade; g.strokeStyle = '#ffe08a'; g.lineWidth = 2; g.setLineDash([4, 4]); g.beginPath(); g.arc(hx, hy, c.wu(tS) + 6, 0, 7); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+  // 🧭 위치 도우미: 지구 낮 쪽 가장자리에 색 띠 — 노랑 = 개기일식, 주황 = 태양의 오른쪽이 가려짐(그림자가 다가오는 동쪽), 파랑 = 왼쪽이 가려짐(지나간 서쪽)
+  if (fade > .5) {
+    const RR = SE.r + 3, zone = a => { const x = SE.x + RR * Math.cos(a * D2R), y = SE.y - RR * Math.sin(a * D2R), v = solAt(x, y); return v.kind === 'total' ? 'T' : v.kind === 'partial' && v.cov >= .2 ? (v.s >= 0 ? 'R' : 'L') : ''; };
+    const ZC = { T: '#ffd34d', R: '#ff9a4d', L: '#5aa8ff' }, ZT = { T: '개기일식', R: '오른쪽 가려짐', L: '왼쪽 가려짐' }, runs = [];
+    let cur = null; for (let a = 98; a <= 262; a += 2) { const z = zone(a); if (cur && cur.z === z) cur.b = a; else { cur = { z, a, b: a }; runs.push(cur); } }
+    runs.filter(r => r.z).forEach(r => {
+      g.strokeStyle = ZC[r.z]; g.globalAlpha = .9; g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.arc(SE.x, SE.y, RR, -(r.b + 1) * D2R, -(r.a - 1) * D2R); g.stroke(); g.globalAlpha = 1; g.lineCap = 'butt';
+      const m = (r.a + r.b) / 2 * D2R; gText(g, ZT[r.z], SE.x + (SE.r - 34) * Math.cos(m), SE.y - (SE.r - 34) * Math.sin(m), 15, ZC[r.z]);
+    });
+  }
   // 달 (삭: 태양 쪽 반만 밝아요)
   g.save(); g.beginPath(); g.arc(c.mx, c.my, SRM, 0, 7); g.clip();
   if (moonImg.complete && moonImg.naturalWidth) g.drawImage(moonImg, c.mx - SRM, c.my - SRM, SRM * 2, SRM * 2); else { g.fillStyle = '#ccc'; g.fillRect(c.mx - SRM, c.my - SRM, SRM * 2, SRM * 2); }
@@ -1524,7 +1545,7 @@ function drawSolMap(g, E, fade) {
   // 범례
   g.fillStyle = 'rgba(2,3,10,.9)'; g.fillRect(16, GH - 64, 18, 14); g.fillStyle = 'rgba(150,160,205,.45)'; g.fillRect(16, GH - 40, 18, 14);
   gText(g, '진한 그림자 = 개기일식', 42, GH - 57, 18, '#e6ecff', 'left'); gText(g, '연한 그림자 = 부분일식', 42, GH - 33, 18, '#e6ecff', 'left');
-  if (!E.prac) gText(g, '👉 주문과 같은 하늘 칸을 눌러 📸', SE.x + 20, 26, 22, '#9ff0d0');
+
 }
 function drawLunMap(g, E) {
   g.fillStyle = '#04060f'; g.fillRect(0, 0, MW, GH); g.fillStyle = '#fff'; G.stars.forEach(([x, y, s]) => g.fillRect(x, y, s, s));
@@ -1553,66 +1574,77 @@ function drawLunMap(g, E) {
     gText(g, String(i + 1), x, y + 1, 18, '#06142b');
     if (cloudOn(i)) gText(g, '☁', x + 14, y - 16, 26, '#f0f4ff');
   }
-  if (!E.prac) gText(g, '달이 주문 모양이 되면 → 밤인 도시(초록) 👆 📸', MW / 2, GH - 24, 22, '#9ff0d0');
+
+}
+// 지도 위 글자(화면 좌표): 햇빛 방향 · 범례 · 할 일 한 줄
+function drawMapHud(g, E) {
+  const sol = E.kind === 'sol';
+  gText(g, '햇빛 →', 16, 26, 22, '#ffcf5a', 'left');
+  if (sol) { g.fillStyle = 'rgba(2,3,10,.95)'; g.fillRect(16, 46, 18, 14); g.strokeStyle = '#8890b0'; g.lineWidth = 1; g.strokeRect(16, 46, 18, 14); g.fillStyle = 'rgba(150,160,205,.5)'; g.fillRect(16, 70, 18, 14);
+    gText(g, '진한 그림자 = 개기일식', 42, 53, 18, '#e6ecff', 'left'); gText(g, '연한 그림자 = 부분일식', 42, 77, 18, '#e6ecff', 'left'); }
+  if (!E.prac) gText(g, sol ? '👆 가장자리 색 띠를 보고, 주문에 맞는 자리의 낮인 도시를 눌러 📸' : '👆 달이 주문 모양이 되면 밤인 도시(초록)를 눌러 📸', VW / 2, GH - 20, 21, '#9ff0d0');
 }
 // 🧭 연습 안내: ① 주문 → ② 바뀌는 모습 → ③ 같아지면 누르기 (지금 해야 할 일만 밝게)
 function drawCoach(g, E) {
   const m = pracMatch(), sol = E.kind === 'sol', now = m.length > 0;
   const box = (x, y, w, h, on) => { g.fillStyle = on ? 'rgba(20,60,40,.94)' : 'rgba(10,16,40,.9)'; g.strokeStyle = on ? '#5fe0a0' : '#ffcf5a'; g.lineWidth = on ? 3 : 2; g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, 12) : g.rect(x, y, w, h); g.fill(); g.stroke(); };
-  box(MW - 330, 10, 320, 112, false);
-  gText(g, '🧭 연습 (시간이 멈춰 있어요)', MW - 318, 30, 19, '#ffcf5a', 'left');
-  gText(g, '① 오른쪽 주문 모양을 찍어야 해요 👉', MW - 318, 60, 18, '#fff', 'left');
-  gText(g, sol ? '② 그림자가 지나가면 하늘이 바뀌어요' : '② 달이 그림자를 지나며 모양이 바뀌어요', MW - 318, 88, 18, '#fff', 'left');
-  const y3 = sol ? 448 : GH - 40;
-  box(20, y3 - 26, MW - 40, 52, now);
-  gText(g, now ? (sol ? '③ 지금! 초록으로 반짝이는 하늘 칸을 눌러요 📸' : '③ 지금! 밤인 도시(초록 동그라미)를 눌러요 📸') : '③ 주문과 같은 모양이 될 때까지 지켜봐요…', MW / 2, y3, now ? 22 : 20, now ? '#5fe0a0' : '#e6ecff');
-  if (now && !sol) for (const i of m) { const [x, y] = cityPos(i); g.strokeStyle = '#5fe0a0'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 26 + 4 * Math.sin(G.clock * 9), 0, 7); g.stroke(); }
+  box(VW - 352, 10, 342, 112, false);
+  gText(g, '🧭 연습 (시간이 멈춰 있어요)', VW - 340, 30, 20, '#ffcf5a', 'left');
+  gText(g, '① 오른쪽 주문 모양을 찍어야 해요 👉', VW - 340, 60, 19, '#fff', 'left');
+  gText(g, sol ? '② 지구 가장자리 색 띠 = 그 자리에서 보이는 모습' : '② 달이 그림자를 지나며 모양이 바뀌어요', VW - 340, 90, 19, '#fff', 'left');
+  const y3 = GH - 34;
+  box(14, y3 - 26, VW - 28, 52, now);
+  gText(g, now ? '③ 지금! 초록 고리가 반짝이는 도시를 눌러요 📸' : sol ? '③ 낮인 도시가 주문 색 띠에 올 때까지 기다려요…' : '③ 달이 주문 모양이 될 때까지 지켜봐요…', VW / 2, y3, now ? 23 : 20, now ? '#5fe0a0' : '#e6ecff');
+  const s = mvOf().s;
+  for (const i of m) { const [x, y] = toScr(cityPos(i)); g.strokeStyle = '#5fe0a0'; g.lineWidth = 5; g.beginPath(); g.arc(x, y, (24 + 4 * Math.sin(G.clock * 9)) * s, 0, 7); g.stroke(); }
 }
+// 그 도시에서 본 하늘 (찍는 순간의 모습)
+function snapSol(i) {
+  const o = { city: i, night: !cityDay(i), cloud: cloudOn(i) };
+  if (!o.night) { const v = citySun(i); Object.assign(o, { kind: v.kind, cov: v.cov, offX: v.kind === 'none' ? (v.s >= 0 ? 1 : -1) * 3.4 : v.offX }); }
+  return o;
+}
+// 두 줄로 나누기 (가운데에 가까운 띄어쓰기에서)
+function split2(s) { if (s.length <= 9) return [s]; const mid = s.length / 2; let best = -1; for (let k = 0; k < s.length; k++) if (s[k] === ' ' && (best < 0 || Math.abs(k - mid) < Math.abs(best - mid))) best = k; return best < 0 ? [s] : [s.slice(0, best), s.slice(best + 1)]; }
 function drawSkyPanel(g, E) {
-  const R = SKY;
+  const R = SKY, cx = R.x + R.w / 2;
   g.fillStyle = '#0b1230'; g.strokeStyle = '#2a3768'; g.lineWidth = 2; g.beginPath(); g.roundRect ? g.roundRect(R.x, R.y, R.w, R.h, 14) : g.rect(R.x, R.y, R.w, R.h); g.fill(); g.stroke();
   // 주문 카드
-  g.fillStyle = '#16224a'; g.strokeStyle = '#ffcf5a'; g.lineWidth = 2.5; g.beginPath(); g.roundRect ? g.roundRect(R.x + 12, R.y + 12, R.w - 24, 118, 12) : g.rect(R.x + 12, R.y + 12, R.w - 24, 118); g.fill(); g.stroke();
-  gText(g, '📜 주문', R.x + 26, R.y + 34, 18, '#ffcf5a', 'left');
-  const ic = { x: R.x + 66, y: R.y + 84 };
-  g.save(); g.beginPath(); g.arc(ic.x, ic.y, 36, 0, 7); g.fillStyle = '#000'; g.fill(); g.clip();
-  if (E.kind === 'sol') skySolar(g, ic.x, ic.y, 22, { total: 0, right: .9, left: -.9 }[E.order], 0, '#000'); else skyLunar(g, ic.x, ic.y, 18, { ltotal: 0, lstart: 1.9, lend: -1.9 }[E.order]);
+  g.fillStyle = '#16224a'; g.strokeStyle = '#ffcf5a'; g.lineWidth = 3; g.beginPath(); g.roundRect ? g.roundRect(R.x + 10, R.y + 10, R.w - 20, 206, 12) : g.rect(R.x + 10, R.y + 10, R.w - 20, 206); g.fill(); g.stroke();
+  gText(g, '📜 주문', cx, R.y + 32, 21, '#ffcf5a');
+  const iy = R.y + 96;
+  g.save(); g.beginPath(); g.arc(cx, iy, 48, 0, 7); g.fillStyle = '#000'; g.fill(); g.clip();
+  if (E.kind === 'sol') skySolar(g, cx, iy, 29, { total: 0, right: .9, left: -.9 }[E.order], 0, '#000'); else skyLunar(g, cx, iy, 24, { ltotal: 0, lstart: 1.9, lend: -1.9 }[E.order]);
   g.restore();
-  gText(g, ORDN[E.order].replace(/ 부분[일월]식/, ' 모습'), R.x + 112, R.y + 72, ['right', 'left', 'lstart', 'lend'].includes(E.order) ? 19 : 25, '#fff', 'left');
-  gText(g, E.order === 'right' || E.order === 'left' ? '부분일식 · ' + ORDS[E.order] : E.order === 'lstart' || E.order === 'lend' ? '부분월식 · ' + ORDS[E.order] : ORDS[E.order], R.x + 112, R.y + 102, 15, '#a9b4d8', 'left');
-  // 카메라 화면
-  const V = { x: R.x + 12, y: R.y + 144, w: R.w - 24, h: 330 }, cx = V.x + V.w / 2, cy = V.y + V.h * .47;
-  gText(g, E.kind === 'sol' ? '📷 도시마다 본 하늘 (같은 때)' : '📷 밤인 도시에서 본 달', cx, V.y - 2 + 14, 17, '#ffcf5a');
+  const L = split2(ORDN[E.order].replace(/ 부분[일월]식/, ' 모습'));
+  L.forEach((s, k) => gText(g, s, cx, R.y + 166 + k * 26 - (L.length - 1) * 13, 22, '#fff'));
+  const V = { x: R.x + 10, y: R.y + 228, w: R.w - 20, h: 262 };
   if (E.kind === 'sol') {
-    // 도시 4곳의 하늘을 한꺼번에: 진한 그림자 속 = 개기일식, 연한 그림자 속 = 부분일식, 그림자 밖 = 일식 X, 밤 = 태양이 안 보여요
-    const cw = V.w / 2, ch = (V.h - 28) / 2; G.cells = [];
-    for (let i = 0; i < NCITY; i++) {
-      const x0 = V.x + (i % 2) * cw, y0 = V.y + 28 + Math.floor(i / 2) * ch, ccx = x0 + cw / 2, ccy = y0 + ch / 2 + 4; G.cells.push([x0, y0, cw, ch]);
-      g.save(); g.beginPath(); g.rect(x0 + 2, y0 + 2, cw - 4, ch - 4); g.clip();
-      if (!cityDay(i)) { g.fillStyle = '#060a18'; g.fillRect(x0, y0, cw, ch); gText(g, '🌙 밤', ccx, ccy, 20, '#8f9bc8'); gText(g, '태양이 안 보여요', ccx, ccy + 26, 16, '#6f7aa8'); }
-      else {
-        const v = citySun(i), dark = v.kind === 'total' ? 1 : Math.pow(v.cov, 3) * .85, col = `rgb(${Math.round(70 - 65 * dark)},${Math.round(140 - 131 * dark)},${Math.round(220 - 194 * dark)})`;
-        g.fillStyle = col; g.fillRect(x0, y0, cw, ch);
-        if (v.kind === 'total') { g.fillStyle = '#fff'; for (let k = 0; k < 8; k++) g.fillRect(x0 + ((k * 97) % 100) / 100 * cw, y0 + 20 + ((k * 61) % 100) / 100 * ch * .7, 1.6, 1.6); }
-        skySolar(g, ccx, ccy, 34, v.kind === 'none' ? (v.s >= 0 ? 1 : -1) * 3.4 : v.offX, 0, col);
-        if (cloudOn(i)) { g.fillStyle = 'rgba(200,206,220,.95)'; [[0, 0, 1.2], [-.8, .3, .8], [.8, .25, .85]].forEach(([a, b, s]) => { g.beginPath(); g.arc(ccx + a * 40, ccy + b * 34, 38 * s, 0, 7); g.fill(); }); gText(g, '☁ 구름', ccx, ccy, 18, '#2a3150'); }
-        gText(g, '동', x0 + 14, y0 + ch - 14, 16, '#ffb27a'); gText(g, '서', x0 + cw - 14, y0 + ch - 14, 16, '#ffb27a');
-      }
-      g.restore();
-      g.strokeStyle = '#2a3768'; g.lineWidth = 2; g.strokeRect(x0 + 2, y0 + 2, cw - 4, ch - 4);
-      if (E.prac && pracMatch().includes(i)) { g.strokeStyle = '#5fe0a0'; g.lineWidth = 5 + 2 * Math.sin(G.clock * 9); g.strokeRect(x0 + 4, y0 + 4, cw - 8, ch - 8); gText(g, '👆 지금!', x0 + cw / 2 + 18, y0 + 20, 22, '#5fe0a0'); }
-      g.beginPath(); g.arc(x0 + 16, y0 + 16, 11, 0, 7); g.fillStyle = cityDay(i) ? '#7ce0a0' : '#78829f'; g.fill(); gText(g, String(i + 1), x0 + 16, y0 + 17, 14, '#06142b');
+    gText(g, '📷 찍은 사진', cx, V.y + 12, 19, '#ffcf5a');
+    const B = { x: V.x, y: V.y + 30, w: V.w, h: V.h - 30 }, bx = B.x + B.w / 2, by = B.y + B.h / 2 - 6, S = E.snap;
+    g.save(); g.beginPath(); g.roundRect ? g.roundRect(B.x, B.y, B.w, B.h, 10) : g.rect(B.x, B.y, B.w, B.h); g.clip();
+    if (!S) { g.fillStyle = '#060a18'; g.fillRect(B.x, B.y, B.w, B.h); gText(g, '📷', bx, by - 34, 40, '#8f9bc8'); gText(g, '도시를 누르면', bx, by + 14, 18, '#8f9bc8'); gText(g, '그 도시의 하늘이', bx, by + 38, 18, '#8f9bc8'); gText(g, '여기 찍혀요', bx, by + 62, 18, '#8f9bc8'); }
+    else if (S.night) { g.fillStyle = '#060a18'; g.fillRect(B.x, B.y, B.w, B.h); gText(g, '🌙 밤', bx, by - 6, 26, '#8f9bc8'); gText(g, '태양이 안 보여요', bx, by + 26, 17, '#8f9bc8'); }
+    else {
+      const dark = S.kind === 'total' ? 1 : Math.pow(S.cov, 3) * .85, col = `rgb(${Math.round(70 - 65 * dark)},${Math.round(140 - 131 * dark)},${Math.round(220 - 194 * dark)})`;
+      g.fillStyle = col; g.fillRect(B.x, B.y, B.w, B.h);
+      skySolar(g, bx, by, 52, S.offX, 0, col);
+      if (S.cloud) { g.fillStyle = 'rgba(200,206,220,.96)'; [[0, 0, 1.2], [-.8, .3, .8], [.8, .25, .85]].forEach(([a, b, s]) => { g.beginPath(); g.arc(bx + a * 52, by + b * 44, 50 * s, 0, 7); g.fill(); }); gText(g, '☁ 구름', bx, by, 22, '#2a3150'); }
+      gText(g, '동', B.x + 16, B.y + B.h - 16, 17, '#ffb27a'); gText(g, '서', B.x + B.w - 16, B.y + B.h - 16, 17, '#ffb27a');
     }
+    g.restore(); g.strokeStyle = '#2a3768'; g.lineWidth = 2; g.strokeRect(B.x, B.y, B.w, B.h);
+    if (S) gText(g, `${S.city + 1}번 도시`, B.x + 46, B.y + 18, 17, '#fff');
   } else {
-    g.save(); g.beginPath(); g.roundRect ? g.roundRect(V.x, V.y + 28, V.w, V.h - 28, 10) : g.rect(V.x, V.y + 28, V.w, V.h - 28); g.clip();
-    g.fillStyle = '#04060f'; g.fillRect(V.x, V.y, V.w, V.h); g.fillStyle = '#fff'; for (let i = 0; i < 24; i++) g.fillRect(V.x + ((i * 97) % 100) / 100 * V.w, V.y + 30 + ((i * 61) % 100) / 100 * V.h * .7, 1.6, 1.6);
-    { const s = lunSky(); skyLunar(g, cx, cy, 52, s.off, true, s.sh); }
+    gText(g, '📷 밤인 도시에서 본 달', cx, V.y + 12, 18, '#ffcf5a');
+    const B = { x: V.x, y: V.y + 30, w: V.w, h: V.h - 30 }, by = B.y + B.h / 2 - 6;
+    g.save(); g.beginPath(); g.roundRect ? g.roundRect(B.x, B.y, B.w, B.h, 10) : g.rect(B.x, B.y, B.w, B.h); g.clip();
+    g.fillStyle = '#04060f'; g.fillRect(B.x, B.y, B.w, B.h); g.fillStyle = '#fff'; for (let i = 0; i < 18; i++) g.fillRect(B.x + ((i * 97) % 100) / 100 * B.w, B.y + ((i * 61) % 100) / 100 * B.h, 1.6, 1.6);
+    { const s = lunSky(); skyLunar(g, cx, by, 56, s.off, true, s.sh); }
     g.restore();
-    if (E.prac && pracMatch().length) { g.strokeStyle = '#5fe0a0'; g.lineWidth = 5 + 2 * Math.sin(G.clock * 9); g.strokeRect(V.x + 2, V.y + 30, V.w - 4, V.h - 32); gText(g, '주문과 같은 모양!', cx, V.y + 52, 22, '#5fe0a0'); }
-    gText(g, '동', V.x + 18, V.y + V.h - 16, 18, '#ffb27a'); gText(g, '서', V.x + V.w - 18, V.y + V.h - 16, 18, '#ffb27a');
+    if (E.prac && pracMatch().length) { g.strokeStyle = '#5fe0a0'; g.lineWidth = 5 + 2 * Math.sin(G.clock * 9); g.strokeRect(B.x + 2, B.y + 2, B.w - 4, B.h - 4); gText(g, '주문과 같은 모양!', cx, B.y + 22, 20, '#5fe0a0'); }
+    gText(g, '동', B.x + 16, B.y + B.h - 16, 17, '#ffb27a'); gText(g, '서', B.x + B.w - 16, B.y + B.h - 16, 17, '#ffb27a');
   }
-  // 남은 사진 기회
-  gText(g, E.shot ? (E.ok ? '📸 성공! 다음 주문을 기다려요' : '이번 기회는 썼어요 · 다음 주문을 기다려요') : E.kind === 'sol' ? '📸 이번 그림자에서 사진 1장' : '📸 이번 달에서 사진 1장', R.x + R.w / 2, R.y + R.h - 34, 16, E.shot ? (E.ok ? '#5fe0a0' : '#ffb0b0') : '#cfd8ff');
+  gText(g, E.shot ? (E.ok ? '📸 성공! 다음 주문 기다려요' : '다음 주문을 기다려요') : '📸 기회는 1번!', cx, R.y + R.h - 22, 18, E.shot ? (E.ok ? '#5fe0a0' : '#ffb0b0') : '#cfd8ff');
 }
 function gEnd() {
   gStop(); const g = gData(), C = SC[G.lv];
@@ -1631,7 +1663,7 @@ function hudHTML() {
     + (C.endless ? `<span class="pill">❤️ <b>${'❤'.repeat(Math.max(0, G.lives)) || '0'}</b></span><span class="pill">📸 성공 <b>${G.hits}</b></span>` : `<span class="pill">📸 성공 <b>${G.hits}/${C.goal}</b></span>`)
     + `<span class="pill">⏱ ${C.endless ? '버틴 시간 ' : ''}<b id="gTimeN">${C.endless ? Math.floor(G.el) : Math.ceil(G.t)}</b>초</span><span class="pill">🏆 내 최고 <b>${gData().best}</b></span>`;
 }
-const HINTS = ['👉 오른쪽 하늘 4칸 중 <b>주문과 같은 모양</b>을 눌러요. 진한 그림자 = 개기일식, 연한 그림자 = 부분일식. 일식은 태양의 <b>오른쪽</b>부터 가려져요 → 그림자가 다가오는 도시(동, 아래) = 오른쪽이 가려진 모습, 지나간 도시(서, 위) = 왼쪽이 가려진 모습! (숫자 키 1~4로도 찍어요)',
+const HINTS = ['👉 지도에서 <b>그림자 위치</b>를 보고 낮인 도시를 눌러요. 진한 그림자 = 개기일식, 연한 그림자 = 부분일식. 일식은 태양의 <b>오른쪽</b>부터 가려져요 → 그림자가 다가오는 도시(동, 아래) = 오른쪽이 가려진 모습, 지나간 도시(서, 위) = 왼쪽이 가려진 모습! (숫자 키 1~4로도 찍어요)',
   '👉 달이 <b>주문 모양</b>이 되면 <b>밤인 도시(초록)</b>를 눌러요. 진한 그림자에 모두 들어가면 개기월식(붉은 달). 월식은 달의 <b>왼쪽</b>부터 가려지고 <b>왼쪽</b>부터 빠져나와요 → 왼쪽이 가려진 모습 = 시작될 때, 오른쪽이 가려진 모습 = 끝나 갈 때!',
   '일식: 낮인 도시를 눌러 📸 · 월식: 밤인 도시를 눌러 📸. 3장마다 빨라지고 구름이 늘어요!'];
 function sideHTML() {
@@ -1641,7 +1673,7 @@ function sideHTML() {
 function sideDraw() {
   const e = $id('gSide'); if (e) e.innerHTML = sideHTML();
   const h = $id('gHud'); if (h) h.innerHTML = hudHTML();
-  const b = $id('gShut'); if (b && G.ev) { b.disabled = true; b.textContent = G.ev.shot ? '📸 다음 주문을 기다려요' : G.ev.kind === 'lun' ? '👆 달이 주문 모양이 되면 밤인 도시 누르기' : '👆 주문과 같은 하늘 칸 누르기'; }
+  const b = $id('gShut'); if (b && G.ev) { b.disabled = true; b.textContent = G.ev.shot ? '📸 다음 주문을 기다려요' : G.ev.kind === 'lun' ? '👆 달이 주문 모양이 되면 밤인 도시 누르기' : '👆 알맞은 자리의 낮인 도시 누르기'; }
 }
 // 전체 화면(안드로이드 크롬 등 되는 기기만 버튼이 보여요)
 if (document.fullscreenEnabled) document.documentElement.classList.add('canfs');
@@ -1658,8 +1690,7 @@ function gMount() {
   cv.addEventListener('pointerdown', e => {
     if (!G || G.phase !== 'play') return; e.preventDefault();
     const [x, y] = pos(e);
-    let best = -1, bd = 40; for (let i = 0; i < NCITY; i++) { const [cx, cy] = cityPos(i), d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; best = i; } }
-    if (best < 0 && G.ev.kind === 'sol' && G.cells) G.cells.forEach(([x0, y0, w, h], i) => { if (x >= x0 && x < x0 + w && y >= y0 && y < y0 + h) best = i; });
+    let best = -1, bd = 46; for (let i = 0; i < NCITY; i++) { const [cx, cy] = toScr(cityPos(i)), d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; best = i; } }
     if (best >= 0) shutter(best);
   });
   G.lastT = 0; cancelAnimationFrame(gRaf); gRaf = requestAnimationFrame(tick); sideDraw();
@@ -1682,8 +1713,8 @@ function viewGame() {
     const step = (n, e, h, s) => `<div class="gstep"><span class="gsn">${n}</span><span class="gse">${e}</span><b>${h}</b><small>${s}</small></div>`;
     const how = akSel ? '' : lv === 1
       ? `<div class="gsteps">${step('①', '📜', '주문 모양 보기', '오른쪽 위 주문 카드')}${step('②', '🌕', '달 모양 지켜보기', '달이 지구 그림자를 지나며 모양이 바뀌어요')}${step('③', '👆', '같아지면 밤인 도시 누르기', '지구의 밤 쪽 초록 동그라미')}</div>`
-      : `<div class="gsteps">${step('①', '📜', '주문 모양 보기', '오른쪽 위 주문 카드')}${step('②', '👀', '같은 하늘 찾기', '도시 4곳의 하늘 중에서')}${step('③', '👆', '그 칸 누르기 📸', '그림자가 지나가면 하늘이 바뀌어요')}</div>`;
-    return top + `<section class="panel" style="max-width:820px">${akSel ? '' : '<h3 style="margin:0 0 8px">🎯 이렇게 해요</h3>'}${how}${akSel ? '' : '<p class="note" style="margin:4px 0 10px">처음 하는 단계는 🧭 <b>연습 한 장</b>부터 시작해요. 연습 동안은 시간이 멈추고, 화면이 무엇을 할지 알려 줘요.</p>'}<details class="grules"><summary>📖 자세한 규칙 보기</summary><ul class="glegend"><li>☀ <b>일식</b>: 지구 위의 <b>낮인 도시</b>를 눌러 찍어요. 오른쪽에 도시마다 본 하늘이 나와요. (하늘 칸을 누르거나 숫자 키 1~4도 돼요)</li><li>🌑 달의 <b>진한 그림자</b> 속 도시 = 개기일식 · <b>연한 그림자</b> 속 도시 = 부분일식 · 그림자 밖 = 일식이 안 보여요. 같은 때라도 도시마다 다르게 보여요!</li><li>🔭 <b>월식</b>: 지구 위의 <b>밤인 도시</b>를 눌러 찍어요. 낮인 도시와 구름 낀 도시는 안 돼요.</li><li>↔ 일식은 <b>태양의 오른쪽</b>부터, 월식은 <b>달의 왼쪽</b>부터 가려지고 같은 쪽부터 빠져나와요. (달이 서 → 동으로 공전하니까)</li><li>📸 그림자 하나(달이 한 번 지나가는 동안)에 <b>사진 한 장</b>! ☁ 구름 아래서는 태양이 안 보여요.</li><li>🔥 연속으로 성공하면 <b>콤보</b>: 3연속 ×2, 6연속 ×3 · 한가운데서 찍으면 ✨ PERFECT!</li></ul></details>
+      : `<div class="gsteps">${step('①', '📜', '주문 모양 보기', '오른쪽 위 주문 카드')}${step('②', '🗺', '그림자 위치 보기', '진한 그림자 = 개기 · 다가오는 쪽(동) = 오른쪽 · 지나간 쪽(서) = 왼쪽')}${step('③', '👆', '그 자리의 낮인 도시 누르기', '찍으면 그 도시의 하늘이 사진으로 나와요')}</div>`;
+    return top + `<section class="panel" style="max-width:820px">${akSel ? '' : '<h3 style="margin:0 0 8px">🎯 이렇게 해요</h3>'}${how}${akSel ? '' : '<p class="note" style="margin:4px 0 10px">처음 하는 단계는 🧭 <b>연습 한 장</b>부터 시작해요. 연습 동안은 시간이 멈추고, 화면이 무엇을 할지 알려 줘요.</p>'}<details class="grules"><summary>📖 자세한 규칙 보기</summary><ul class="glegend"><li>☀ <b>일식</b>: 지구 위의 <b>낮인 도시</b>를 눌러 찍어요. 찍으면 오른쪽에 그 도시에서 본 하늘이 사진으로 나와요. (숫자 키 1~4도 돼요)</li><li>🌑 달의 <b>진한 그림자</b> 속 도시 = 개기일식 · <b>연한 그림자</b> 속 도시 = 부분일식 · 그림자 밖 = 일식이 안 보여요. 같은 때라도 도시마다 다르게 보여요!</li><li>🔭 <b>월식</b>: 지구 위의 <b>밤인 도시</b>를 눌러 찍어요. 낮인 도시와 구름 낀 도시는 안 돼요.</li><li>↔ 일식은 <b>태양의 오른쪽</b>부터, 월식은 <b>달의 왼쪽</b>부터 가려지고 같은 쪽부터 빠져나와요. (달이 서 → 동으로 공전하니까)</li><li>📸 그림자 하나(달이 한 번 지나가는 동안)에 <b>사진 한 장</b>! ☁ 구름 아래서는 태양이 안 보여요.</li><li>🔥 연속으로 성공하면 <b>콤보</b>: 3연속 ×2, 6연속 ×3 · 한가운데서 찍으면 ✨ PERFECT!</li></ul></details>
 <h3 style="margin-top:10px">단계 고르기</h3>
 <div class="lvls">${lvBtn(GST[0], 0)}${lvBtn(GST[1], 1)}${akBtn}${lvBtn(GST[2], 2)}</div>
 <div class="row" style="margin-top:8px">${startRow}</div>
