@@ -1471,6 +1471,13 @@ function evEnd() {
   }
   G.gap = .5; sideDraw();
 }
+const SLOW_PART = .45;
+function partialNow() {
+  const E = G.ev;
+  if (E.kind === 'lun') return lunKind() === 'partial';
+  for (let i = 0; i < NCITY; i++) if (cityDay(i) && !cloudOn(i)) { const v = citySun(i); if (v.kind === 'partial' && v.cov >= .2) return true; }
+  return false;
+}
 function tick(now) {
   if (!G || G.phase !== 'play') return;
   const C = SCg(), dt = G.lastT ? clamp((now - G.lastT) / 1000, 0, .05) : 0; G.lastT = now; G.clock += dt;
@@ -1478,9 +1485,13 @@ function tick(now) {
   G.fx.forEach(x => { x.t += dt; }); G.fx = G.fx.filter(x => x.t < 1.2);
   if (G.flash > 0) G.flash -= dt; if (G.banner) { G.banner.life -= dt; if (G.banner.life <= 0) G.banner = null; }
   const E = G.ev;
-  G.rot = norm(G.rot + (E.kind === 'sol' ? G.sspin : G.spin) * (E.prac ? .55 : 1) * dt);
+  // 🐢 부분 가려짐 구간(일식: 낮인 도시가 연한 그림자 속 / 월식: 달이 그림자 경계에 걸침)에서는 달·그림자·자전이 모두 느려져요.
+  // 주문과 상관없이 부분일식·부분월식이면 늘 느려지므로 '느려짐 = 정답' 힌트가 되지 않아요 (왼쪽·오른쪽은 스스로 판단)
+  const slow = !E.fast && partialNow() ? SLOW_PART : 1;
+  G.slow = slow < 1;
+  G.rot = norm(G.rot + (E.kind === 'sol' ? G.sspin : G.spin) * (E.prac ? .55 : 1) * slow * dt);
   // 그림자(일식은 진한 그림자가 지구에 닿는 동안, 월식은 달이 그림자 근처에 있는 동안)에서는 천천히 지나가요
-  const pk = E.prac ? .55 : 1; // 연습은 천천히
+  const pk = (E.prac ? .55 : 1) * slow; // 연습은 천천히
   // 일식: 판이 시작되면 1초 동안 주문을 읽을 시간을 주고, 그림자가 지구에 닿아 있는 동안(부분일식 구간 포함)은 천천히 → '오른쪽 가려짐'(그림자가 다가올 때)도 놓치지 않게
   if (E.kind === 'sol') { if (E.hold > 0 && !E.fast) E.hold -= dt; else { const near = Math.abs(E.phi) < 40; E.phi += G.sspd * pk * (near ? .5 : 1) * (E.fast ? 2.6 : 1) * dt; } if (E.phi > SPHI && G.gap <= 0) evEnd(); }
   else { const near = Math.abs(lunY()) < lunUW() + GM; E.phi += G.lspd * pk * (near ? .5 : 1) * (E.fast ? 2.4 : 1) * dt; if (E.phi > 40 && G.gap <= 0) evEnd(); }
